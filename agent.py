@@ -27,7 +27,75 @@ EXTRA_TOOLS: List[Dict[str, Any]] = [{'name': 'next_available_day', 'description
     "Take origin, dest, date and cabin from lookup_booking's segment. "
     "Use search_alternatives afterwards if the customer wants flights on that day."), 'input_schema': {'type': 'object', 'properties': {'origin': {'type': 'string', 'description': 'The origin for this booking.'}, 'dest': {'type': 'string', 'description': 'The dest for this booking.'}, 'date': {'type': 'string', 'description': 'The date for this booking.'}, 'cabin': {'type': 'string', 'description': 'The cabin for this booking.'}}, 'required': ['origin', 'dest', 'date']}}]   # ?? Build 2, step 2.1
 LOCAL_TOOLS: Dict[str, Any] = {"next_available_day": next_available_day}   # ?? Build 2, step 2.1
+import re
+from pathlib import Path
 
+FARE_RULES_PATH = Path(__file__).parent / "data" / "americas" / "fare_rules_excerpt.md"
+_STOP = {"the", "and", "for", "can", "what", "how", "does", "are", "you", "with", "this",
+         "that", "about", "from", "have", "get", "may", "will", "our", "any", "not", "if"}
+
+
+def fare_rules(topic: str) -> Dict[str, Any]:
+    """Return the handbook paragraphs that match the topic. If the file has nothing,
+    say so: never answer from memory."""
+    try:
+        text = FARE_RULES_PATH.read_text(encoding="utf-8")
+    except OSError as exc:
+        return {"found": False, "error": "Could not read the fare rules file: %s" % exc}
+
+    section, chunks = "", []
+    for block in text.split("\n\n"):
+        block = block.strip()
+        if not block:
+            continue
+        if block.startswith("#"):
+            if block.startswith("### "):
+                section = block[4:].strip()
+            continue
+        if section:
+            chunks.append((section, block))
+
+    words = {w for w in re.findall(r"[a-z0-9]+", str(topic).lower())
+             if len(w) > 2 and w not in _STOP}
+    scored = []
+    for sec, body in chunks:
+        low = body.lower()
+        score = sum(1 for w in words if w in low)
+        if score:
+            scored.append((score, sec, body))
+    scored.sort(key=lambda t: -t[0])
+
+    if not scored:
+        return {"found": False,
+                "message": "The fare rules excerpt has nothing on that. Do not answer it "
+                           "from memory: say you cannot confirm it, or escalate_to_human."}
+    return {"found": True, "source": "fare_rules_excerpt.md (Handbook v14.3)",
+            "passages": [{"section": s, "text": b} for _, s, b in scored[:2]]}
+
+
+EXTRA_TOOLS.append({
+    "name": "fare_rules",
+    "description": (
+        "Look up what Larkspur's handbook says about fare families (Basic, Main, Main Plus, "
+        "First), refunds, changes, rebooking windows, care vouchers and what chat cannot do. "
+        "Use it for a general question about the rules, such as 'what does my fare allow?'. "
+        "It is different from check_policy: check_policy decides what this customer is owed "
+        "for this disruption and returns a policy_row_id, while fare_rules only returns "
+        "handbook text and decides nothing. Read-only. If it says nothing was found, tell "
+        "the customer you cannot confirm it. Never answer rules from memory."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "topic": {"type": "string",
+                      "description": "What the customer wants to know, in a few words, "
+                                     "e.g. 'Main fare refund if I cancel myself'. Include the "
+                                     "fare family if you know it from lookup_booking."},
+        },
+        "required": ["topic"],
+    },
+})
+LOCAL_TOOLS["fare_rules"] = fare_rules
 
 def text_of(response) -> str:
     """Given. The last non-empty text block, never content[0]."""
