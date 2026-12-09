@@ -17,7 +17,15 @@ from support import (MODEL, SYSTEM_PROMPT, call_local, execute_tool, mcp_client,
 MAX_TOOL_CALLS = 8  # Larkspur's own build capped the loop here; then a human takes over.
 
 TONE_ADDENDUM = ""                       # ✏️ Build 4, step 4.1, intelligence goal
-EXTRA_TOOLS: List[Dict[str, Any]] = [{'name': 'next_available_day', 'description': 'Find the earliest day this customer can actually fly after a disruption. Use it when the customer asks when they can fly, or when no same-day alternative works. Read-only: it does not hold or book anything. Present the result to the customer and use search_alternatives to find flights.', 'input_schema': {'type': 'object', 'properties': {'origin': {'type': 'string', 'description': 'The origin for this booking.'}, 'dest': {'type': 'string', 'description': 'The dest for this booking.'}, 'date': {'type': 'string', 'description': 'The date for this booking.'}, 'cabin': {'type': 'string', 'description': 'The cabin for this booking.'}}, 'required': ['origin', 'dest', 'date']}}]   # ?? Build 2, step 2.1
+EXTRA_TOOLS: List[Dict[str, Any]] = [{'name': 'next_available_day', 'description': (
+    "Find the earliest date this customer can fly on their disrupted route. "
+    "Use it when the customer asks when they can first fly, or what the soonest "
+    "day is, and when no same-day alternative works. It is different from "
+    "search_alternatives: that tool lists specific flight options for the booking, "
+    "while this one answers only 'which is the first day with an open seat?' and "
+    "returns a date, not flights. Read-only: it does not hold or book anything. "
+    "Take origin, dest, date and cabin from lookup_booking's segment. "
+    "Use search_alternatives afterwards if the customer wants flights on that day."), 'input_schema': {'type': 'object', 'properties': {'origin': {'type': 'string', 'description': 'The origin for this booking.'}, 'dest': {'type': 'string', 'description': 'The dest for this booking.'}, 'date': {'type': 'string', 'description': 'The date for this booking.'}, 'cabin': {'type': 'string', 'description': 'The cabin for this booking.'}}, 'required': ['origin', 'dest', 'date']}}]   # ?? Build 2, step 2.1
 LOCAL_TOOLS: Dict[str, Any] = {"next_available_day": next_available_day}   # ?? Build 2, step 2.1
 
 
