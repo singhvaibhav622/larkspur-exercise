@@ -17,17 +17,9 @@ from support import (MODEL, SYSTEM_PROMPT, call_local, execute_tool, mcp_client,
 MAX_TOOL_CALLS = 8  # Larkspur's own build capped the loop here; then a human takes over.
 
 TONE_ADDENDUM = ""                       # ✏️ Build 4, step 4.1, intelligence goal
-EXTRA_TOOLS: List[Dict[str, Any]] = [{'name': 'next_available_day', 'description': (
-    "Find the earliest date this customer can fly on their disrupted route. "
-    "Use it when the customer asks when they can first fly, or what the soonest "
-    "day is, and when no same-day alternative works. It is different from "
-    "search_alternatives: that tool lists specific flight options for the booking, "
-    "while this one answers only 'which is the first day with an open seat?' and "
-    "returns a date, not flights. Read-only: it does not hold or book anything. "
-    "Take origin, dest, date and cabin from lookup_booking's segment. "
-    "Use search_alternatives afterwards if the customer wants flights on that day."), 'input_schema': {'type': 'object', 'properties': {'origin': {'type': 'string', 'description': 'The origin for this booking.'}, 'dest': {'type': 'string', 'description': 'The dest for this booking.'}, 'date': {'type': 'string', 'description': 'The date for this booking.'}, 'cabin': {'type': 'string', 'description': 'The cabin for this booking.'}}, 'required': ['origin', 'dest', 'date']}}]   # ?? Build 2, step 2.1
-LOCAL_TOOLS: Dict[str, Any] = {"next_available_day": next_available_day}   # ?? Build 2, step 2.1
-import re
+EXTRA_TOOLS: List[Dict[str, Any]] = []
+LOCAL_TOOLS: Dict[str, Any] = {}   # ?? Build 2, step 2.1
+'''import re
 from pathlib import Path
 
 FARE_RULES_PATH = Path(__file__).parent / "data" / "americas" / "fare_rules_excerpt.md"
@@ -96,7 +88,7 @@ EXTRA_TOOLS.append({
     },
 })
 LOCAL_TOOLS["fare_rules"] = fare_rules
-
+'''
 def text_of(response) -> str:
     """Given. The last non-empty text block, never content[0]."""
     texts = [b.text for b in response.content if getattr(b, "type", None) == "text" and b.text]
@@ -165,8 +157,7 @@ def run_agent(pnr: str, last_name: str, message: str) -> str:            # ✏�
 def tool_list() -> List[Dict[str, Any]]:                   # ✏️ Build 2, step 2.2
     """Given. Exactly what Claude is offered on every turn; run.py --show-tools
     prints this list."""
-    return build_tools() + EXTRA_TOOLS
-
+    return build_tools() + mcp_client.tools() + EXTRA_TOOLS
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Below this line: what Claude is told about each tool. Step 1.3.
